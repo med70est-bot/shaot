@@ -37,6 +37,21 @@ En **Workers & Pages → Create → Pages → Upload assets**, arrastrá la carp
 Esto último importa: iOS borra los datos de un sitio web después de siete días sin
 usarlo, salvo que esté instalado en la pantalla de inicio. Instalada, los datos quedan.
 
+### Cuidado con el caché del código
+
+Las URLs de `app.js`, `app.css` y `manifest.json` llevan `?v=N` en el HTML, y el
+service worker pide el código y los estilos **primero a la red**.
+
+No es un adorno. Con caché primero pasaba esto: al publicar una versión nueva, el
+`index.html` llegaba fresco pero el `app.js` seguía saliendo del caché anterior.
+La app quedaba con la pantalla nueva y la lógica vieja, y el síntoma era un botón
+que se ve pero no responde mientras todos los demás funcionan — difícil de
+diagnosticar porque no da ningún error.
+
+**Al publicar una versión hay que subir `N` en tres lugares a la vez:** el `?v=`
+del `index.html`, la constante `V` de `sw.js` y el nombre del caché. Si no
+coinciden, vuelve el mismo problema.
+
 ### Cuidado con las redirecciones
 
 Cloudflare responde `/index.html` con un **307 hacia `/`**. iOS rechaza cualquier

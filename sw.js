@@ -9,18 +9,19 @@
    llegue redirigida se reconstruye limpia antes de usarla.
    ============================================================= */
 
-const CACHE = 'shaot-v12';
+const CACHE = 'shaot-v13';
+const V = 13;   // tiene que coincidir con el ?v= del index.html
 
 /* Ojo: va './' y NO './index.html', que es la que redirige. */
 const ARCHIVOS = [
   './',
-  './css/app.css',
-  './js/app.js',
-  './js/calc.js',
-  './js/store.js',
-  './js/i18n.js',
-  './js/impuestos.js',
-  './manifest.json',
+  `./css/app.css?v=${V}`,
+  `./js/app.js?v=${V}`,
+  `./js/calc.js?v=${V}`,
+  `./js/store.js?v=${V}`,
+  `./js/i18n.js?v=${V}`,
+  `./js/impuestos.js?v=${V}`,
+  `./manifest.json?v=${V}`,
   './icons/icon-192.png',
   './icons/icon-512.png'
 ];
@@ -93,6 +94,26 @@ self.addEventListener('fetch', e => {
   if (url.hostname.includes('hebcal.com')) {
     e.respondWith(
       fetch(req)
+        .then(r => {
+          if (guardable(r)) {
+            const copia = r.clone();
+            caches.open(CACHE).then(c => c.put(req, copia));
+          }
+          return r;
+        })
+        .catch(() => caches.match(req))
+    );
+    return;
+  }
+
+  /* Código y estilos: primero la red. Si el HTML es nuevo y el JS viejo,
+     la app se rompe de formas difíciles de ver —botones que no responden—,
+     así que acá conviene resignar un poco de velocidad. Sin conexión se
+     sigue usando lo cacheado. */
+  if (url.origin === location.origin && /\.(js|css)$/.test(url.pathname)) {
+    e.respondWith(
+      fetch(req, { redirect: 'follow' })
+        .then(sinRedireccion)
         .then(r => {
           if (guardable(r)) {
             const copia = r.clone();

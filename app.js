@@ -7,10 +7,10 @@ import {
   CONTRATO_DEFAULT, calcularMes, horasNetas,
   resolverTipo, shekel, horasTxt, ymd, setLocale,
   valorDia, diaDeEnfermedad, pctEnfermedad
-} from './calc.js';
+} from './calc.js?v=13';
 
-import { t, idioma, setIdioma, traducirDOM, locale, IDIOMAS, ORDEN_IDIOMAS } from './i18n.js';
-import { calcularNeto, TASAS, REGIMENES } from './impuestos.js';
+import { t, idioma, setIdioma, traducirDOM, locale, IDIOMAS, ORDEN_IDIOMAS } from './i18n.js?v=13';
+import { calcularNeto, TASAS, REGIMENES } from './impuestos.js?v=13';
 
 import {
   cargarContrato, guardarContrato,
@@ -18,7 +18,7 @@ import {
   cargarRecibos, guardarRecibo,
   asegurarFestivos, festivosGuardados, setFestivos,
   exportarTodo, importarTodo
-} from './store.js';
+} from './store.js?v=13';
 
 /* ---------- estado ---------- */
 
