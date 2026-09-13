@@ -317,6 +317,16 @@
         <button class="interruptor" role="switch" aria-checked="true" data-campo="netoActivo"></button>
       </div>
       <div id="campos-neto">
+        <div style="margin:6px 0 14px">
+          <p style="font-size:14px;color:var(--tinta-media);margin-bottom:3px" data-t="regimenTitulo">Régimen de aportes</p>
+          <p class="opcion__ayuda" style="margin-bottom:8px" data-t="regimenAyuda"></p>
+          <div class="selector" id="sel-regimen">
+            <button data-regimen="israeli" aria-pressed="true" data-t="regimenIsraeli">Residente israelí</button>
+            <button data-regimen="rashap" aria-pressed="false" data-t="regimenRashap">Autoridad Palestina</button>
+          </div>
+          <p class="opcion__ayuda" id="nota-regimen" style="margin-top:8px"></p>
+        </div>
+
         <div class="opcion">
           <div class="opcion__texto">
             <div class="opcion__nombre" data-t="puntosCredito">Puntos de crédito</div>
@@ -333,6 +343,7 @@
           <div class="selector" id="sel-pension-base">
             <button data-pbase="salario" aria-pressed="true" data-t="pensionSobreSalario">El sueldo base</button>
             <button data-pbase="bruto" aria-pressed="false" data-t="pensionSobreBruto">El bruto entero</button>
+            <button data-pbase="regulares" aria-pressed="false" data-t="pensionSobreRegulares">Las horas regulares</button>
           </div>
         </div>
         <div class="opcion">

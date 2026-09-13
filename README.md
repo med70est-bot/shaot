@@ -241,6 +241,34 @@ En Ajustes se configuran los puntos de crédito, el porcentaje de pensión, sobr
 qué base se calcula, y un campo libre para cualquier retención fija que no esté
 en la lista.
 
+### Régimen de aportes
+
+Hay dos, y se eligen en Ajustes. **El impuesto a las ganancias es idéntico en los
+dos** — mismos tramos, mismos puntos, mismo método acumulado. Lo que cambia son
+los aportes sociales.
+
+| | Residente israelí | Autoridad Palestina (רש"פ) |
+|---|---|---|
+| ביטוח לאומי | 1.04 % / 7.00 % | 0.07 % / 0.61 % |
+| Salud | 3.23 % / 5.17 % | בול בריאות, ₪93 fijos |
+| היטל השוואה | no aplica | 0.97 % / 6.39 % |
+| Pensión | מבטחים, sobre el sueldo base | בארקה, **solo sobre las horas al 100 %** |
+| Crédito por pensión | 35 % del aporte | no da crédito |
+
+El trabajador de la Autoridad Palestina cotiza únicamente por accidente de trabajo,
+maternidad e insolvencia del empleador, por eso su aporte propio es mínimo. El
+היטל השוואה cubre la diferencia: **0.07 + 0.97 = 1.04** y **0.61 + 6.39 = 7.00**,
+que son exactamente las tasas israelíes. La suma de los dos da siempre lo mismo
+que pagaría un residente, que es el sentido de llamarlo «de equiparación».
+
+La base de la pensión merece atención: en בארקה se calcula sobre los componentes
+que cuentan para פיצויי פיטורים, o sea las horas al 100 %. Las extras no entran.
+Sobre un bruto de ₪12.421 con ₪6.249 de horas regulares, el aporte es ₪375 y no
+₪745.
+
+Las dos tablas están verificadas contra recibos reales de 2026: uno de un
+residente y dos de un trabajador de la Autoridad Palestina, y dan al shekel.
+
 ---
 
 ## Horas fuera de los tramos
