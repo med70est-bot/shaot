@@ -57,6 +57,7 @@ export const CONTRATO_DEFAULT = {
 
   /* Estimación del neto */
   netoActivo: true,
+  regimen: 'israeli',         // 'israeli' | 'rashap'
   puntosCredito: 2.25,
   pensionPct: 6,
   pensionBase: 'salario',     // 'salario' | 'bruto'

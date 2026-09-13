@@ -7,10 +7,10 @@ import {
   CONTRATO_DEFAULT, calcularMes, horasNetas,
   resolverTipo, shekel, horasTxt, ymd, setLocale,
   valorDia, diaDeEnfermedad, pctEnfermedad
-} from './calc.js';
+} from './calc.js?v=13';
 
-import { t, idioma, setIdioma, traducirDOM, locale, IDIOMAS, ORDEN_IDIOMAS } from './i18n.js';
-import { calcularNeto, TASAS } from './impuestos.js';
+import { t, idioma, setIdioma, traducirDOM, locale, IDIOMAS, ORDEN_IDIOMAS } from './i18n.js?v=13';
+import { calcularNeto, TASAS, REGIMENES } from './impuestos.js?v=13';
 
 import {
   cargarContrato, guardarContrato,
@@ -18,7 +18,7 @@ import {
   cargarRecibos, guardarRecibo,
   asegurarFestivos, festivosGuardados, setFestivos,
   exportarTodo, importarTodo
-} from './store.js';
+} from './store.js?v=13';
 
 /* ---------- estado ---------- */
 
@@ -324,7 +324,7 @@ function pintarResumen(res) {
       </div>`;
   }
 
-  pintarNeto(res.bruto);
+  pintarNeto(res.bruto, res);
 
   // barra inferior
   $('#barra-monto').textContent = shekel(res.bruto);
@@ -344,17 +344,24 @@ function pintarResumen(res) {
 
 /* ---------- pintar el neto ---------- */
 
-function pintarNeto(bruto) {
+function pintarNeto(bruto, res) {
   const panel = $('#panel-neto');
   if (!contrato.netoActivo || bruto <= 0) { panel.hidden = true; return; }
   panel.hidden = false;
 
-  const n = calcularNeto(bruto, contrato);
+  // La pensión de בארקה se calcula solo sobre las horas al 100 %,
+  // porque las extras no entran en la base de פיצויי פיטורים.
+  const montoRegulares = (res?.horasPorPct?.[100] || 0) * (res?.tarifa || 0);
+  const n = calcularNeto(bruto, contrato, {
+    montoRegulares,
+    diasTrabajados: res?.jornadasContadas
+  });
 
   // barra de proporciones: primero lo que queda, después cada descuento
   const partes = [
     ['neto', n.neto], ['impuesto', n.impuesto], ['leumi', n.leumi],
-    ['salud', n.salud], ['pension', n.pension], ['otros', n.otros]
+    ['heitel', n.heitel], ['salud', n.salud], ['bulBriut', n.bulBriut],
+    ['pension', n.pension], ['otros', n.otros]
   ].filter(([, v]) => v > 0);
 
   const barra = partes.map(([q, v]) =>
@@ -366,13 +373,18 @@ function pintarNeto(bruto) {
       <span class="fila__valor">${esDescuento ? '−' : ''}${shekel(valor)}</span>
     </div>`;
 
+  const nombreAporte = { leumi: t('leumi'), salud: t('salud'),
+                         heitel: t('heitel'), bulBriut: t('bulBriut') };
+  const nombrePension = contrato.regimen === 'rashap' ? t('pensionBarake') : t('pension');
+
   $('#neto-filas').innerHTML =
     `<div class="reparto-neto">${barra}</div>`
     + fila(t('brutoEstimado'), n.bruto, false)
     + fila(t('impuesto'), n.impuesto, true)
-    + fila(t('leumi'), n.leumi, true)
-    + fila(t('salud'), n.salud, true)
-    + (n.pension > 0 ? fila(t('pension'), n.pension, true) : '')
+    + [...n.aportes, ...n.fijos]
+        .filter(a => a.monto > 0)
+        .map(a => fila(nombreAporte[a.id] || a.id, a.monto, true)).join('')
+    + (n.pension > 0 ? fila(nombrePension, n.pension, true) : '')
     + (n.otros > 0 ? fila(t('otrosDesc'), n.otros, true) : '');
 
   $('#neto-valor').textContent = shekel(n.neto);
@@ -420,6 +432,10 @@ function pintarAjustes() {
   $$('#sel-pension-base button').forEach(b =>
     b.setAttribute('aria-pressed', String(b.dataset.pbase === contrato.pensionBase)));
   $('#nota-tasas').textContent = t('tasasDe', { anio: TASAS.anio });
+
+  $$('#sel-regimen button').forEach(b =>
+    b.setAttribute('aria-pressed', String(b.dataset.regimen === (contrato.regimen || 'israeli'))));
+  $('#nota-regimen').textContent = contrato.regimen === 'rashap' ? t('notaRashap') : '';
   $('#campos-mensual').hidden = contrato.modo !== 'mensual';
   $('#campos-horario').hidden = contrato.modo !== 'horario';
   $('#panel-global').hidden   = contrato.modo !== 'mensual';
@@ -833,6 +849,17 @@ function conectar() {
   // ajustes: sobre qué se calcula la pensión
   $$('#sel-pension-base button').forEach(b => {
     b.onclick = () => { contrato.pensionBase = b.dataset.pbase; persistir(); };
+  });
+
+  // ajustes: régimen de aportes
+  $$('#sel-regimen button').forEach(b => {
+    b.onclick = () => {
+      contrato.regimen = b.dataset.regimen;
+      // Cada régimen tiene su base de pensión habitual; se sugiere al cambiar.
+      const r = REGIMENES[contrato.regimen];
+      if (r) contrato.pensionBase = r.basePensionPorDefecto;
+      persistir();
+    };
   });
 
   // ajustes: números
