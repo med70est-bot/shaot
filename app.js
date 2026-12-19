@@ -4,7 +4,7 @@
    ============================================================= */
 
 import {
-  CONTRATO_DEFAULT, calcularMes, horasNetas,
+  CONTRATO_DEFAULT, calcularMes, horasNetas, pausaPara,
   resolverTipo, shekel, horasTxt, ymd, setLocale,
   valorDia, diaDeEnfermedad, pctEnfermedad
 } from './calc.js?v=13';
@@ -460,7 +460,12 @@ function pintarAjustes() {
     const actual = (contrato.tablaPorDia || [])[d] || 'regular';
     return `<div class="dia-tabla">
       <span class="dia-tabla__nombre">${t('diasLargo')[d]}</span>
-      <select data-dow="${d}" data-tabla="${actual}">${opciones(actual)}</select>
+      <span class="dia-tabla__controles">
+        ${actual === 'regular' ? `<input class="dia-tabla__norma" type="number" inputmode="decimal" step="any" min="0"
+          value="${(contrato.normaPorDia || [])[d] ?? ''}" placeholder="—" data-norma="${d}"
+          aria-label="${t('normaDia')}" title="${t('normaDia')}">` : ''}
+        <select data-dow="${d}" data-tabla="${actual}">${opciones(actual)}</select>
+      </span>
     </div>`;
   }).join('');
 
@@ -474,6 +479,10 @@ function pintarAjustes() {
                        septimo: t('tipoSeptimo') };
   $('#tipos-banco').innerHTML = TODOS.map(k =>
     `<button data-btipo="${k}" aria-pressed="${tiposBanco.includes(k)}">${nombreTipo[k]}</button>`).join('');
+
+  const tiposPausa = contrato.pausaTipos || TODOS;
+  $('#tipos-pausa').innerHTML = TODOS.map(k =>
+    `<button data-ptipo="${k}" aria-pressed="${tiposPausa.includes(k)}">${nombreTipo[k]}</button>`).join('');
 
   $('#campos-banco').hidden = !contrato.globalBancoActivo;
   $('#nota-banco').textContent = t('bancoNota', { monto: shekel(contrato.globalMonto) });
@@ -659,11 +668,9 @@ function actualizarPrevia() {
   const entrada = `${$('#ent-h').value}:${$('#ent-m').value}`;
   const salida  = `${$('#sal-h').value}:${$('#sal-m').value}`;
   const fecha   = $('#hoja-fecha').value;
-  const neto = horasNetas(entrada, salida, contrato.pausaMin);
-
   const caja = $('#hoja-previa');
-  if (neto == null || neto <= 0 || !fecha) { caja.hidden = true; return; }
-  caja.hidden = false;
+  const bruto = horasNetas(entrada, salida, 0);
+  if (bruto == null || bruto <= 0 || !fecha) { caja.hidden = true; return; }
 
   const porFecha = {};
   for (const j of jornadas) porFecha[j.fecha] = j;
@@ -671,6 +678,10 @@ function actualizarPrevia() {
     { fecha, entrada, salida, tipoManual: tipoElegido || null },
     porFecha, contrato, festivos
   );
+  const pausa = pausaPara(clasif.tipo, contrato);
+  const neto = horasNetas(entrada, salida, pausa);
+  if (neto == null || neto <= 0) { caja.hidden = true; return; }
+  caja.hidden = false;
   const nombres = {
     regular: t('tipoRegular'), noche: t('tipoNoche'),
     especial: t('tipoEspecial'), septimo: t('tipoSeptimo')
@@ -678,7 +689,7 @@ function actualizarPrevia() {
 
   $('#previa-horas').textContent = t('horasNetas', { h: neto.toFixed(2) });
   $('#previa-nota').textContent =
-    `${nombres[clasif.tipo]} · ${traducirMotivo(clasif)} · ${t('pausaDescontada', { min: contrato.pausaMin })}`;
+    `${nombres[clasif.tipo]} · ${traducirMotivo(clasif)} · ${pausa ? t('pausaDescontada', { min: pausa }) : t('sinPausa')}`;
 }
 
 /** El motivo viene del motor en español; acá se muestra en el idioma elegido. */
@@ -903,6 +914,29 @@ function conectar() {
       ? actuales.filter(x => x !== k)
       : [...actuales, k];
     persistir();
+  });
+
+  // ajustes: en qué tipos de día se descuenta la pausa
+  document.addEventListener('click', e => {
+    const b = e.target.closest('[data-ptipo]');
+    if (!b) return;
+    const k = b.dataset.ptipo;
+    const actuales = contrato.pausaTipos || ['regular', 'noche', 'viernes', 'especial', 'septimo'];
+    contrato.pausaTipos = actuales.includes(k)
+      ? actuales.filter(x => x !== k)
+      : [...actuales, k];
+    persistir();
+  });
+
+  // ajustes: horas al 100 % de cada día de la semana
+  document.addEventListener('input', e => {
+    const d = e.target.dataset?.norma;
+    if (d == null) return;
+    const v = e.target.value;
+    const normas = [...(contrato.normaPorDia || [null, null, null, null, null, null, null])];
+    normas[Number(d)] = v === '' ? null : Number(v);
+    contrato.normaPorDia = normas;
+    persistirSuave();
   });
 
   // ajustes: escala de enfermedad

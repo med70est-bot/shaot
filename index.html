@@ -10,10 +10,10 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="Shaot">
-<link rel="manifest" href="manifest.json?v=13">
+<link rel="manifest" href="manifest.json?v=14">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
 <link rel="icon" href="icons/icon-192.png">
-<link rel="stylesheet" href="css/app.css?v=13">
+<link rel="stylesheet" href="css/app.css?v=14">
 </head>
 <body>
 
@@ -152,6 +152,11 @@
         </div>
         <input class="num" type="number" inputmode="numeric" data-campo="pausaMin">
       </div>
+      <div style="margin:4px 0 4px">
+        <p style="font-size:14px;color:var(--tinta-media);margin-bottom:8px" data-t="pausaTipos">Se descuenta en</p>
+        <div class="tipos-banco" id="tipos-pausa"></div>
+        <p class="opcion__ayuda" style="margin-top:8px" data-t="pausaTiposAyuda"></p>
+      </div>
 
       <p class="opcion__ayuda" id="nota-tarifa" style="margin-top:10px"></p>
     </section>
@@ -218,6 +223,7 @@
       <h2 class="panel__titulo" data-t="diasEspeciales">Qué tabla usa cada día</h2>
       <p class="opcion__ayuda" style="margin-bottom:12px" data-t="diasEspecialesAyuda"></p>
       <div id="tablas-por-dia"></div>
+      <p class="opcion__ayuda" style="margin-top:8px" data-t="normaDiaAyuda"></p>
 
       <div class="opcion" style="margin-top:6px">
         <div class="opcion__texto"><div class="opcion__nombre" data-t="tablaFestivo">Los festivos usan</div></div>
@@ -500,6 +506,6 @@
   </div>
 </div>
 
-<script type="module" src="js/app.js?v=13"></script>
+<script type="module" src="js/app.js?v=14"></script>
 </body>
 </html>

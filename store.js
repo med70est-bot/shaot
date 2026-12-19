@@ -78,6 +78,16 @@ export function cargarContrato() {
     migrado = true;
   }
 
+  // Ajuste al תלוש real: pausa sólo en días comunes/noche y norma diaria
+  // de 8.5 h dom–mié y 8 h el jueves. Los contratos viejos no tenían estos
+  // campos; el default ya los trae al mezclar, acá sólo se deja registrado.
+  if ((guardado.esquemaRecibo || 0) < 1) {
+    c.pausaTipos  = guardado.pausaTipos  || structuredClone(CONTRATO_DEFAULT.pausaTipos);
+    c.normaPorDia = guardado.normaPorDia || structuredClone(CONTRATO_DEFAULT.normaPorDia);
+    c.esquemaRecibo = 1;
+    migrado = true;
+  }
+
   delete c.diasEspeciales;
   delete c.diasViernes;
 
