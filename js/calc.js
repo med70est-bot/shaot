@@ -15,7 +15,17 @@ export const CONTRATO_DEFAULT = {
   tarifaHora: 60,             // sólo si modo === 'horario'
   horasNormaMes: 182,         // תקן: divisor para sacar la tarifa por hora
   horasDia: 8.5,
-  pausaMin: 30,               // se descuenta de cada jornada
+  pausaMin: 30,               // se descuenta de cada jornada…
+  pausaTipos: ['regular', 'noche'],   // …pero sólo en estos tipos de día.
+                              // En el תלוש de GreenNet la pausa no se descuenta
+                              // los sábados ni los festivos.
+
+  /* Horas al 100 % de cada día de la semana (0=dom … 6=sáb) cuando el día
+     usa la tabla regular. La tabla se corre para que el primer tramo termine
+     ahí: con 8.5 → 8.5 al 100 %, 2 al 125 % y el resto al 150 %.
+     Semana de 42 h: dom–mié 8.5 y jueves 8, como en el דוח שעות. */
+  esquemaRecibo: 1,
+  normaPorDia: [8.5, 8.5, 8.5, 8.5, 8, null, null],
 
   viaticosModo: 'mensual',    // 'mensual' | 'diario'
   viaticos: 1000,
@@ -48,6 +58,16 @@ export const CONTRATO_DEFAULT = {
   nocheDesde: 22,
   nocheHasta: 6,
   nocheMinHoras: 2,
+
+  /* דמי הבראה: se cobran una vez al año, en el mes elegido.
+     Los días salen de la antigüedad al cierre de ese mes (tabla del
+     צו הרחבה del sector privado). Cero antes de cumplir el primer año. */
+  havraaActiva: true,
+  fechaIngreso: '',           // 'AAAA-MM-DD'
+  havraaMes: 7,               // 1–12
+  havraaValorDia: 451.5,      // 2026, sector privado
+  havraaDiasManual: null,     // vacío = según la tabla
+  havraaPctMisra: 100,        // % de משרה
 
   /* Ausencias */
   valorDiaAuto: true,
@@ -243,6 +263,32 @@ export function tarifaBase(contrato) {
     : contrato.salarioMensual / contrato.horasNormaMes;
 }
 
+/** ¿Se descuenta la pausa en este tipo de día? */
+export function pausaPara(tipo, contrato) {
+  const tipos = contrato.pausaTipos || ['regular', 'noche', 'viernes', 'especial', 'septimo'];
+  return tipos.includes(tipo) ? (contrato.pausaMin || 0) : 0;
+}
+
+/**
+ * Tramos que se aplican a un día. Si es regular y ese día de la semana tiene
+ * una norma propia, la tabla se corre para que el 100 % termine en la norma.
+ */
+export function tramosPara(tipo, fecha, contrato) {
+  const base = contrato.tramos[tipo] || contrato.tramos.regular;
+  if (tipo !== 'regular') return base;
+  const norma = (contrato.normaPorDia || [])[diaSemana(fecha)];
+  if (norma == null || norma === '' || !(Number(norma) > 0) || !base.length) return base;
+  const corte = base[0].hasta;
+  if (corte == null) return base;
+  const delta = Number(norma) - corte;
+  if (Math.abs(delta) < 0.0001) return base;
+  return base.map((t, i) => ({
+    desde: i === 0 ? t.desde : t.desde + delta,
+    hasta: t.hasta == null ? null : t.hasta + delta,
+    pct: t.pct
+  }));
+}
+
 /* ---------- ausencias ---------- */
 
 /** Cuánto vale un día completo de ausencia. */
@@ -311,11 +357,14 @@ function calcularAusencia(jornada, jornadasPorFecha, contrato) {
 export function calcularJornada(jornada, jornadasPorFecha, contrato, festivos) {
   if (jornada.ausencia) return calcularAusencia(jornada, jornadasPorFecha, contrato);
 
-  const neto = horasNetas(jornada.entrada, jornada.salida, contrato.pausaMin);
-  if (neto == null || neto <= 0) return null;
+  if (!(horasNetas(jornada.entrada, jornada.salida, 0) > 0)) return null;
 
+  // Primero el tipo: de él depende si se descuenta la pausa.
   const clasif = resolverTipo(jornada, jornadasPorFecha, contrato, festivos);
-  const tramos = contrato.tramos[clasif.tipo] || contrato.tramos.regular;
+  const pausa = pausaPara(clasif.tipo, contrato);
+  const neto = horasNetas(jornada.entrada, jornada.salida, pausa);
+  if (neto == null || neto <= 0) return null;
+  const tramos = tramosPara(clasif.tipo, jornada.fecha, contrato);
   const partes = repartirTramos(neto, tramos);
   const tarifa = tarifaBase(contrato);
 
@@ -334,6 +383,7 @@ export function calcularJornada(jornada, jornadasPorFecha, contrato, festivos) {
   return {
     fecha: jornada.fecha,
     horas: neto,
+    pausa,
     tipo: clasif.tipo,
     automatico: clasif.automatico,
     motivo: clasif.motivo,
@@ -407,6 +457,53 @@ export function aplicarBanco(dias, contrato) {
   }
 
   return { activo, horas, usadas: horas - restante, restante, importe };
+}
+
+/* ---------- דמי הבראה ---------- */
+
+/** Tabla del sector privado: [desde el año de antigüedad, días]. */
+export const TABLA_HAVRAA = [[1, 5], [2, 6], [4, 7], [11, 8], [16, 9], [20, 10]];
+
+/** Años completos entre la fecha de ingreso y la fecha dada. */
+export function aniosCompletos(ingreso, hasta) {
+  if (!ingreso) return null;
+  const a = new Date(ingreso + 'T12:00:00'), b = new Date(hasta + 'T12:00:00');
+  if (isNaN(a) || isNaN(b) || b < a) return null;
+  let n = b.getFullYear() - a.getFullYear();
+  if (b.getMonth() < a.getMonth() ||
+     (b.getMonth() === a.getMonth() && b.getDate() < a.getDate())) n--;
+  return n;
+}
+
+export function diasHavraaPorAntiguedad(anios) {
+  if (anios == null || anios < 1) return 0;
+  let dias = 0;
+  for (const [desde, d] of TABLA_HAVRAA) if (anios >= desde) dias = d;
+  return dias;
+}
+
+/**
+ * Cuánto se cobra de הבראה en el mes 'AAAA-MM'.
+ * Devuelve monto 0 si no es el mes de pago, falta la fecha de ingreso
+ * o todavía no se cumplió el primer año.
+ */
+export function calcularHavraa(contrato, mes) {
+  const vacio = { aplica: false, monto: 0, dias: 0, anios: null };
+  if (!contrato.havraaActiva || !mes) return vacio;
+
+  const [a, m] = mes.split('-').map(Number);
+  const ultimo = new Date(a, m, 0).getDate();
+  const cierre = `${mes}-${String(ultimo).padStart(2, '0')}`;
+  const anios = aniosCompletos(contrato.fechaIngreso, cierre);
+  const diasTabla = diasHavraaPorAntiguedad(anios);
+  const manual = contrato.havraaDiasManual != null && contrato.havraaDiasManual !== '';
+  const dias = manual ? Number(contrato.havraaDiasManual) : diasTabla;
+  const pct = (contrato.havraaPctMisra ?? 100) / 100;
+  const valor = Number(contrato.havraaValorDia) || 0;
+  const esMes = m === Number(contrato.havraaMes);
+  const monto = esMes && (manual || anios != null) ? dias * valor * pct : 0;
+
+  return { aplica: esMes && monto > 0, monto, dias, diasTabla, manual, anios, valor, pct, esMes };
 }
 
 /* ---------- viáticos ---------- */

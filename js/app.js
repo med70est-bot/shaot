@@ -4,13 +4,13 @@
    ============================================================= */
 
 import {
-  CONTRATO_DEFAULT, calcularMes, horasNetas,
+  CONTRATO_DEFAULT, calcularMes, horasNetas, pausaPara, calcularHavraa,
   resolverTipo, shekel, horasTxt, ymd, setLocale,
   valorDia, diaDeEnfermedad, pctEnfermedad
-} from './calc.js?v=13';
+} from './calc.js?v=15';
 
-import { t, idioma, setIdioma, traducirDOM, locale, IDIOMAS, ORDEN_IDIOMAS } from './i18n.js?v=13';
-import { calcularNeto, TASAS, REGIMENES } from './impuestos.js?v=13';
+import { t, idioma, setIdioma, traducirDOM, locale, IDIOMAS, ORDEN_IDIOMAS } from './i18n.js?v=15';
+import { calcularNeto, TASAS, REGIMENES } from './impuestos.js?v=15';
 
 import {
   cargarContrato, guardarContrato,
@@ -18,7 +18,7 @@ import {
   cargarRecibos, guardarRecibo,
   asegurarFestivos, festivosGuardados, setFestivos,
   exportarTodo, importarTodo
-} from './store.js?v=13';
+} from './store.js?v=15';
 
 /* ---------- estado ---------- */
 
@@ -285,6 +285,9 @@ function pintarResumen(res) {
 
   if (res.viaticos > 0)
     filas.push([t('viaticos'), shekel(res.viaticos), false]);
+  if (res.havraa?.aplica)
+    filas.push([`${t('havraa')} (${+res.havraa.dias.toFixed(2)} × ₪${res.havraa.valor})`,
+      shekel(res.havraa.monto), false]);
 
   $('#res-filas').innerHTML = filas.map(([e, v, apagado]) => `
     <div class="fila">
@@ -460,7 +463,12 @@ function pintarAjustes() {
     const actual = (contrato.tablaPorDia || [])[d] || 'regular';
     return `<div class="dia-tabla">
       <span class="dia-tabla__nombre">${t('diasLargo')[d]}</span>
-      <select data-dow="${d}" data-tabla="${actual}">${opciones(actual)}</select>
+      <span class="dia-tabla__controles">
+        ${actual === 'regular' ? `<input class="dia-tabla__norma" type="number" inputmode="decimal" step="any" min="0"
+          value="${(contrato.normaPorDia || [])[d] ?? ''}" placeholder="—" data-norma="${d}"
+          aria-label="${t('normaDia')}" title="${t('normaDia')}">` : ''}
+        <select data-dow="${d}" data-tabla="${actual}">${opciones(actual)}</select>
+      </span>
     </div>`;
   }).join('');
 
@@ -475,6 +483,10 @@ function pintarAjustes() {
   $('#tipos-banco').innerHTML = TODOS.map(k =>
     `<button data-btipo="${k}" aria-pressed="${tiposBanco.includes(k)}">${nombreTipo[k]}</button>`).join('');
 
+  const tiposPausa = contrato.pausaTipos || TODOS;
+  $('#tipos-pausa').innerHTML = TODOS.map(k =>
+    `<button data-ptipo="${k}" aria-pressed="${tiposPausa.includes(k)}">${nombreTipo[k]}</button>`).join('');
+
   $('#campos-banco').hidden = !contrato.globalBancoActivo;
   $('#nota-banco').textContent = t('bancoNota', { monto: shekel(contrato.globalMonto) });
 
@@ -482,6 +494,28 @@ function pintarAjustes() {
     ? contrato.tarifaHora
     : contrato.salarioMensual / contrato.horasNormaMes;
   $('#nota-tarifa').textContent = t('notaTarifa', { tarifa: '₪' + tarifa.toFixed(2) });
+
+  // דמי הבראה
+  $('#campos-havraa').hidden = !contrato.havraaActiva;
+  const fi = $('#fecha-ingreso');
+  if (document.activeElement !== fi) fi.value = contrato.fechaIngreso || '';
+  $('#sel-havraa-mes').innerHTML = t('meses').map((n, i) =>
+    `<option value="${i + 1}" ${i + 1 === Number(contrato.havraaMes) ? 'selected' : ''}>${n}</option>`).join('');
+  const dm = $('#havraa-dias');
+  if (document.activeElement !== dm) dm.value = contrato.havraaDiasManual ?? '';
+  const [ah] = mesActual.split('-').map(Number);
+  const mesPago = `${ah}-${String(contrato.havraaMes).padStart(2, '0')}`;
+  const hv = calcularHavraa(contrato, mesPago);
+  dm.placeholder = String(hv.diasTabla ?? '—');
+  let nota;
+  if (!contrato.fechaIngreso && !hv.manual) nota = t('havraaSinFecha');
+  else if (!hv.manual && (hv.anios ?? 0) < 1) nota = t('havraaPrimerAnio');
+  else nota = t('havraaNota', {
+    mes: `${t('meses')[contrato.havraaMes - 1]} ${ah}`,
+    anios: hv.anios ?? '—', dias: +hv.dias.toFixed(2),
+    monto: shekel(hv.dias * hv.valor * hv.pct)
+  });
+  $('#nota-havraa').textContent = nota;
 
   const dd = String(contrato.nocheDesde).padStart(2, '0');
   const hh = String(contrato.nocheHasta).padStart(2, '0');
@@ -549,7 +583,9 @@ function pintar() {
   res.viaticos = contrato.viaticosModo === 'diario'
     ? (contrato.viaticosDia || 0) * jornadasVisibles
     : (contrato.viaticos || 0);
-  res.bruto = res.base + res.global + res.extras + res.viaticos + res.pagoAusencias;
+  res.havraa = calcularHavraa(contrato, mesActual);
+  res.bruto = res.base + res.global + res.extras + res.viaticos + res.pagoAusencias
+            + res.havraa.monto;
 
   pintarDias(res);
   pintarResumen(res);
@@ -659,11 +695,9 @@ function actualizarPrevia() {
   const entrada = `${$('#ent-h').value}:${$('#ent-m').value}`;
   const salida  = `${$('#sal-h').value}:${$('#sal-m').value}`;
   const fecha   = $('#hoja-fecha').value;
-  const neto = horasNetas(entrada, salida, contrato.pausaMin);
-
   const caja = $('#hoja-previa');
-  if (neto == null || neto <= 0 || !fecha) { caja.hidden = true; return; }
-  caja.hidden = false;
+  const bruto = horasNetas(entrada, salida, 0);
+  if (bruto == null || bruto <= 0 || !fecha) { caja.hidden = true; return; }
 
   const porFecha = {};
   for (const j of jornadas) porFecha[j.fecha] = j;
@@ -671,6 +705,10 @@ function actualizarPrevia() {
     { fecha, entrada, salida, tipoManual: tipoElegido || null },
     porFecha, contrato, festivos
   );
+  const pausa = pausaPara(clasif.tipo, contrato);
+  const neto = horasNetas(entrada, salida, pausa);
+  if (neto == null || neto <= 0) { caja.hidden = true; return; }
+  caja.hidden = false;
   const nombres = {
     regular: t('tipoRegular'), noche: t('tipoNoche'),
     especial: t('tipoEspecial'), septimo: t('tipoSeptimo')
@@ -678,7 +716,7 @@ function actualizarPrevia() {
 
   $('#previa-horas').textContent = t('horasNetas', { h: neto.toFixed(2) });
   $('#previa-nota').textContent =
-    `${nombres[clasif.tipo]} · ${traducirMotivo(clasif)} · ${t('pausaDescontada', { min: contrato.pausaMin })}`;
+    `${nombres[clasif.tipo]} · ${traducirMotivo(clasif)} · ${pausa ? t('pausaDescontada', { min: pausa }) : t('sinPausa')}`;
 }
 
 /** El motivo viene del motor en español; acá se muestra en el idioma elegido. */
@@ -902,6 +940,44 @@ function conectar() {
     contrato.globalBancoTipos = actuales.includes(k)
       ? actuales.filter(x => x !== k)
       : [...actuales, k];
+    persistir();
+  });
+
+  // ajustes: en qué tipos de día se descuenta la pausa
+  document.addEventListener('click', e => {
+    const b = e.target.closest('[data-ptipo]');
+    if (!b) return;
+    const k = b.dataset.ptipo;
+    const actuales = contrato.pausaTipos || ['regular', 'noche', 'viernes', 'especial', 'septimo'];
+    contrato.pausaTipos = actuales.includes(k)
+      ? actuales.filter(x => x !== k)
+      : [...actuales, k];
+    persistir();
+  });
+
+  // ajustes: horas al 100 % de cada día de la semana
+  document.addEventListener('input', e => {
+    const d = e.target.dataset?.norma;
+    if (d == null) return;
+    const v = e.target.value;
+    const normas = [...(contrato.normaPorDia || [null, null, null, null, null, null, null])];
+    normas[Number(d)] = v === '' ? null : Number(v);
+    contrato.normaPorDia = normas;
+    persistirSuave();
+  });
+
+  // ajustes: דמי הבראה
+  $('#fecha-ingreso').addEventListener('change', e => {
+    contrato.fechaIngreso = e.target.value || '';
+    persistir();
+  });
+  $('#sel-havraa-mes').addEventListener('change', e => {
+    contrato.havraaMes = Number(e.target.value);
+    persistir();
+  });
+  $('#havraa-dias').addEventListener('change', e => {
+    const v = e.target.value;
+    contrato.havraaDiasManual = v === '' ? null : Number(v);
     persistir();
   });
 

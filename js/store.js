@@ -5,7 +5,7 @@
    No hay servidor: nadie más puede ver estos datos.
    ============================================================= */
 
-import { CONTRATO_DEFAULT } from './calc.js';
+import { CONTRATO_DEFAULT } from './calc.js?v=15';
 
 const K_CONTRATO = 'shaot.contrato';
 const K_JORNADAS = 'shaot.jornadas';
@@ -75,6 +75,22 @@ export function cargarContrato() {
   // migración no cambie ningún número sin que el usuario lo pida.
   if (!c.tramos.viernes) {
     c.tramos.viernes = structuredClone(c.tramos.especial || CONTRATO_DEFAULT.tramos.especial);
+    migrado = true;
+  }
+
+  // Ajuste al תלוש real: pausa sólo en días comunes/noche y norma diaria
+  // de 8.5 h dom–mié y 8 h el jueves. Los contratos viejos no tenían estos
+  // campos; el default ya los trae al mezclar, acá sólo se deja registrado.
+  if ((guardado.esquemaRecibo || 0) < 1) {
+    c.pausaTipos  = guardado.pausaTipos  || structuredClone(CONTRATO_DEFAULT.pausaTipos);
+    c.normaPorDia = guardado.normaPorDia || structuredClone(CONTRATO_DEFAULT.normaPorDia);
+    c.esquemaRecibo = 1;
+    migrado = true;
+  }
+
+  // v15: דמי הבראה. Los campos nuevos llegan con el default al mezclar.
+  if ((guardado.esquemaHavraa || 0) < 1) {
+    c.esquemaHavraa = 1;
     migrado = true;
   }
 

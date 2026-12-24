@@ -10,10 +10,10 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="Shaot">
-<link rel="manifest" href="manifest.json?v=14">
+<link rel="manifest" href="manifest.json?v=15">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
 <link rel="icon" href="icons/icon-192.png">
-<link rel="stylesheet" href="css/app.css?v=14">
+<link rel="stylesheet" href="css/app.css?v=15">
 </head>
 <body>
 
@@ -274,6 +274,45 @@
     </section>
 
     <section class="panel">
+      <div class="opcion" style="padding-top:0">
+        <div class="opcion__texto">
+          <div class="opcion__nombre" style="font-weight:600" data-t="havraaTitulo">Dmei havraa (הבראה)</div>
+          <div class="opcion__ayuda" data-t="havraaAyuda"></div>
+        </div>
+        <button class="interruptor" role="switch" aria-checked="true" data-campo="havraaActiva"></button>
+      </div>
+      <div id="campos-havraa">
+        <div class="opcion">
+          <div class="opcion__texto"><div class="opcion__nombre" data-t="fechaIngreso">Fecha de ingreso</div></div>
+          <input class="num num--fecha" type="date" id="fecha-ingreso">
+        </div>
+        <div class="opcion">
+          <div class="opcion__texto"><div class="opcion__nombre" data-t="havraaMes">Mes en que se cobra</div></div>
+          <select class="num num--select" id="sel-havraa-mes"></select>
+        </div>
+        <div class="opcion">
+          <div class="opcion__texto">
+            <div class="opcion__nombre" data-t="havraaValorDia">Valor de un día</div>
+            <div class="opcion__ayuda" data-t="havraaValorDiaAyuda"></div>
+          </div>
+          <input class="num" type="number" inputmode="decimal" step="any" data-campo="havraaValorDia">
+        </div>
+        <div class="opcion">
+          <div class="opcion__texto">
+            <div class="opcion__nombre" data-t="havraaDias">Días</div>
+            <div class="opcion__ayuda" data-t="havraaDiasAyuda"></div>
+          </div>
+          <input class="num" type="number" inputmode="decimal" step="any" min="0" id="havraa-dias">
+        </div>
+        <div class="opcion">
+          <div class="opcion__texto"><div class="opcion__nombre" data-t="havraaPct">% de משרה</div></div>
+          <input class="num" type="number" inputmode="decimal" step="any" min="0" max="100" data-campo="havraaPctMisra">
+        </div>
+        <p class="opcion__ayuda" id="nota-havraa" style="margin-top:6px"></p>
+      </div>
+    </section>
+
+    <section class="panel">
       <h2 class="panel__titulo" data-t="ausenciasTitulo">Vacaciones y enfermedad</h2>
 
       <div class="opcion">
@@ -506,6 +545,6 @@
   </div>
 </div>
 
-<script type="module" src="js/app.js?v=14"></script>
+<script type="module" src="js/app.js?v=15"></script>
 </body>
 </html>
