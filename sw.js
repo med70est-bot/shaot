@@ -9,8 +9,8 @@
    llegue redirigida se reconstruye limpia antes de usarla.
    ============================================================= */
 
-const CACHE = 'shaot-v15';
-const V = 15;   // tiene que coincidir con el ?v= del index.html
+const CACHE = 'shaot-v16';
+const V = 16;   // tiene que coincidir con el ?v= del index.html
 
 /* Ojo: va './' y NO './index.html', que es la que redirige. */
 const ARCHIVOS = [

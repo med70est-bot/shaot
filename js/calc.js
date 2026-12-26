@@ -416,10 +416,16 @@ export function aplicarBanco(dias, contrato) {
   const horas = activo ? contrato.globalBancoHoras : 0;
   const tablas = contrato.globalBancoTipos || ['regular', 'noche'];
   const tarifa = tarifaBase(contrato);
-  let restante = horas, importe = 0;
+  let restante = horas, importe = 0, mesBanco = null;
 
   for (const d of dias) {
     if (d.vacia || d.esAusencia || !d.partes) continue;
+
+    // El banco es mensual: cada mes arranca con las 44 h completas.
+    // Sin esto, al calcular con el mes anterior como contexto (para el
+    // 7.º día), las extras de ese mes se comían el banco del actual.
+    const mes = d.fecha.slice(0, 7);
+    if (mes !== mesBanco) { mesBanco = mes; restante = horas; importe = 0; }
 
     d.horasBanco = 0;
     d.importeBanco = 0;

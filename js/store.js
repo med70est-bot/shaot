@@ -5,7 +5,7 @@
    No hay servidor: nadie más puede ver estos datos.
    ============================================================= */
 
-import { CONTRATO_DEFAULT } from './calc.js?v=15';
+import { CONTRATO_DEFAULT } from './calc.js?v=16';
 
 const K_CONTRATO = 'shaot.contrato';
 const K_JORNADAS = 'shaot.jornadas';

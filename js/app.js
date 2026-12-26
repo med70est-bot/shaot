@@ -7,10 +7,10 @@ import {
   CONTRATO_DEFAULT, calcularMes, horasNetas, pausaPara, calcularHavraa,
   resolverTipo, shekel, horasTxt, ymd, setLocale,
   valorDia, diaDeEnfermedad, pctEnfermedad
-} from './calc.js?v=15';
+} from './calc.js?v=16';
 
-import { t, idioma, setIdioma, traducirDOM, locale, IDIOMAS, ORDEN_IDIOMAS } from './i18n.js?v=15';
-import { calcularNeto, TASAS, REGIMENES } from './impuestos.js?v=15';
+import { t, idioma, setIdioma, traducirDOM, locale, IDIOMAS, ORDEN_IDIOMAS } from './i18n.js?v=16';
+import { calcularNeto, TASAS, REGIMENES } from './impuestos.js?v=16';
 
 import {
   cargarContrato, guardarContrato,
@@ -18,7 +18,7 @@ import {
   cargarRecibos, guardarRecibo,
   asegurarFestivos, festivosGuardados, setFestivos,
   exportarTodo, importarTodo
-} from './store.js?v=15';
+} from './store.js?v=16';
 
 /* ---------- estado ---------- */
 
@@ -260,15 +260,15 @@ function pintarResumen(res) {
     if (contrato.globalActivo) {
       filas.push([t('bonusGlobal'), shekel(res.global), !res.cobraGlobal]);
     }
-    if (res.extrasPorTipo.regular > 0)
+    if (res.extrasPorTipo.regular > 0.5)
       filas.push([t('extrasRegulares'), shekel(res.extrasPorTipo.regular), false]);
-    if (res.extrasPorTipo.noche > 0)
+    if (res.extrasPorTipo.noche > 0.5)
       filas.push([t('extrasNoche'), shekel(res.extrasPorTipo.noche), false]);
-    if (res.extrasPorTipo.viernes > 0)
+    if (res.extrasPorTipo.viernes > 0.5)
       filas.push([t('extrasViernes'), shekel(res.extrasPorTipo.viernes), false]);
-    if (res.extrasPorTipo.especial > 0)
+    if (res.extrasPorTipo.especial > 0.5)
       filas.push([t('extrasEspeciales2'), shekel(res.extrasPorTipo.especial), false]);
-    if (res.extrasPorTipo.septimo > 0)
+    if (res.extrasPorTipo.septimo > 0.5)
       filas.push([t('extrasSeptimo'), shekel(res.extrasPorTipo.septimo), false]);
   } else {
     filas.push([t('horasTrabajadas'), shekel(res.extras), false]);
